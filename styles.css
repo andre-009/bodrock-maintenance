@@ -1,5 +1,6 @@
 /* Original Bodrock maintenance widget. */
-body { margin: 0; }
+/* Match the typography inherited by the original widget from its host theme. */
+body { margin: 0; font-size: 18px; line-height: 1.33; }
 .bwh{--ink:#10171c;--paper:#f6f8f8;--muted:#a7b8bf;--cyan:#00c2c7;--gold:#edcb8f;position:relative;isolation:isolate;overflow:hidden;min-height:100vh;min-height:100svh;background:radial-gradient(ellipse at 81% 37%,#123139 0%,#101e27 29%,transparent 57%),var(--ink);color:var(--paper);font-family:Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
 .bwh *,.bwh *::before,.bwh *::after{box-sizing:border-box}.bwh a{text-decoration:none;color:inherit}.bwh a:focus-visible{outline:3px solid var(--gold);outline-offset:6px}
 .bwh .bwh-wrap{max-width:1280px;margin:auto;padding:0 64px;min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
