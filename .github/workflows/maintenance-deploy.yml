@@ -1,0 +1,59 @@
+name: Maintenance release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('maintenance-pr-{0}', github.event.pull_request.number) || 'bodrock-maintenance-production' }}
+  queue: max
+
+jobs:
+  validate:
+    name: Validate maintenance release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 ops/maintenance_release.py . /tmp/bodrock-maintenance.zip
+
+  publish:
+    name: Publish to GlobalHosting247
+    needs: validate
+    if: >-
+      github.repository == 'andre-009/bodrock-maintenance' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.BODROCK_CPANEL_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: cpanel-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Refuse production deployment from an obsolete retry
+        if: github.run_attempt > 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha=$(gh api repos/andre-009/bodrock-maintenance/branches/main --jq '.commit.sha')
+          test "$main_sha" = "$GITHUB_SHA"
+      - run: python3 ops/maintenance_release.py . /tmp/bodrock-maintenance.zip
+      - name: Deploy, verify, and roll back on failure
+        env:
+          CPANEL_SSH_HOST: ${{ vars.CPANEL_SSH_HOST }}
+          CPANEL_SSH_PORT: ${{ vars.CPANEL_SSH_PORT }}
+          CPANEL_SSH_USER: ${{ vars.CPANEL_SSH_USER }}
+          CPANEL_SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          CPANEL_SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+        run: python3 ops/deploy_workflow.py /tmp/bodrock-maintenance.zip
